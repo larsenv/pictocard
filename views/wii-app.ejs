@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <%- include('partials/head', {
-      metaDescription: 'The PictoCard app is free homebrew for the Wii, Wii U and 3DS for sending PictoCards: pick a photo from your SD card, add a Mii, and send it by email or to a Wii Message Board.',
-      ogTitle: 'PictoCard App - Send Cards from Your Wii, Wii U or 3DS',
-      ogDescription: 'A free homebrew app for sending PictoCards from your Wii, Wii U or 3DS',
-      ogUrl: domain + '/wii-app',
-      canonicalUrl: domain + '/wii-app'
+      metaDescription: 'The PictoCard app is free homebrew for the Wii, Wii U, 3DS and Switch for sending PictoCards: pick a photo from your SD card, add a Mii, and send it by email or to a Wii Message Board.',
+      ogTitle: 'PictoCard App - Send Cards from Your Wii, Wii U, 3DS or Switch',
+      ogDescription: 'A free homebrew app for sending PictoCards from your Wii, Wii U, 3DS or Switch',
+      ogUrl: domain + '/app',
+      canonicalUrl: domain + '/app'
     }) %>
   </head>
   <body>
@@ -16,7 +16,7 @@
       <section class="hero">
         <h1>PictoCard App</h1>
         <p class="hero-sub">
-          For the Wii, Wii U and 3DS. Send PictoCards right from your console. Pick a photo from your SD card (or take one
+          For the Wii, Wii U, 3DS and Switch. Send PictoCards right from your console. Pick a photo from your SD card (or take one
           with the Wii U GamePad or 3DS camera), add a Mii from your console, and send it by email or to a Wii Message Board
           with WiiLink. Wii letters can come from PictoCard's Wii Number, as on the website, or from your own.
         </p>
@@ -29,14 +29,15 @@
           </h2>
           <div class="group-content">
             <p class="wii-app-lead">
-              A free homebrew app for the Wii (Homebrew Channel), Wii U (Aroma) and 3DS (Homebrew Launcher
-              or home menu). On the Wii it works with every controller you can connect, and with a USB keyboard. On the Wii U
-              you can use the GamePad's touch screen, and on the 3DS the touch screen and stylus.
+              A free homebrew app for the Wii (Homebrew Channel), Wii U (Aroma), 3DS (Homebrew Launcher
+              or home menu) and Switch (Homebrew Menu). On the Wii it works with every controller you can connect, and with a USB keyboard. On the Wii U
+              you can use the GamePad's touch screen, on the 3DS the touch screen and stylus, and on the Switch the touch screen and Joy-Con or Pro Controller.
             </p>
             <div class="wii-app-actions">
               <a class="btn btn-primary btn-lg" href="<%= downloadUrl %>">Download for Wii &darr;</a>
               <a class="btn btn-primary btn-lg" href="<%= downloadWiiUUrl %>">Download for Wii U &darr;</a>
               <a class="btn btn-primary btn-lg" href="<%= download3dsUrl %>">Download for 3DS &darr;</a>
+              <a class="btn btn-primary btn-lg" href="<%= downloadSwitchUrl %>">Download for Switch &darr;</a>
               <a class="btn btn-secondary" href="<%= sourceUrl %>">Source code on GitHub</a>
             </div>
             <p class="field-hint">
@@ -62,6 +63,7 @@
             <li><strong>Wii:</strong> extract <code>PictoCard-Wii.zip</code> to the root of your SD card or USB drive (it adds <code>apps/PictoCard</code>), then open the Homebrew Channel and choose <strong>PictoCard</strong>.</li>
             <li><strong>Wii U:</strong> extract <code>PictoCard-WiiU.zip</code> to the root of your SD card (it adds <code>wiiu/apps/PictoCard</code>) and start <strong>PictoCard</strong> from Aroma.</li>
             <li><strong>3DS:</strong> extract <code>PictoCard-3DS.zip</code> to the root of your SD card (it adds <code>3ds/PictoCard</code>) and start it from the Homebrew Launcher, or install the <code>.cia</code> with FBI to get a home menu icon.</li>
+            <li><strong>Switch:</strong> extract <code>PictoCard-Switch.zip</code> to the root of your SD card (it adds <code>switch/PictoCard</code>) and start <strong>PictoCard</strong> from the Homebrew Menu.</li>
             <li>Your console needs to be connected to the Internet.</li>
             <li>To receive letters on a Wii Message Board, that Wii adds PictoCard as a friend once. You can do that from the app or on the <a href="/wii">Add PictoCard to your Wii</a> page.</li>
           </ol>
@@ -94,6 +96,7 @@
               <li>DualShock 3 over USB (on Wii)</li>
               <li>Wii U GamePad with its touch screen, and the Wii U Pro Controller (on Wii U)</li>
               <li>The 3DS buttons, Circle Pad and touch screen (on 3DS)</li>
+              <li>Joy-Con, Switch Pro Controller and the touch screen (on Switch)</li>
               <li>USB keyboard for typing (on Wii and Wii U), or the on-screen keyboard</li>
             </ul>
           </div>

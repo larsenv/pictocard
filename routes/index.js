@@ -1163,20 +1163,49 @@ router.post('/send', async (req, res) => {
   res.redirect('/verify');
 });
 
-// ── GET /wii-app ──────────────────────────────────────────────────────────────
-// The Wii, Wii U and 3DS apps (github.com/larsenv/PictoCard-Client). Downloads come
+// ── GET /app ──────────────────────────────────────────────────────────────────
+// The Wii, Wii U, 3DS and Switch apps (github.com/larsenv/PictoCard-Client). Downloads come
 // from the repository's rolling "latest" release, which its CI publishes.
-router.get('/wii-app', (_req, res) => {
+router.get('/wii-app', (_req, res) => res.redirect(301, '/app'));
+
+// The version shown is the latest GitHub release's tag, cached for an hour.
+let latestVersion = { value: null, fetchedAt: 0 };
+async function appVersion(repo, fallback) {
+  const now = Date.now();
+  if (latestVersion.value && now - latestVersion.fetchedAt < 3600000) return latestVersion.value;
+  const m = /github\.com\/([^/]+\/[^/]+)/.exec(repo);
+  if (m) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${m[1]}/releases/latest`, {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'pictocard-web' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const tag = String((await r.json()).tag_name || '').replace(/^v/, '');
+        if (/^\d+(\.\d+)*$/.test(tag)) {
+          latestVersion = { value: tag, fetchedAt: now };
+          return tag;
+        }
+      }
+    } catch (_) { /* fall back below */ }
+  }
+  // Retry soon rather than hammering the API when it is unreachable.
+  if (latestVersion.value) latestVersion.fetchedAt = now - 3300000;
+  return latestVersion.value || fallback;
+}
+
+router.get('/app', async (_req, res) => {
   const app = config.wiiApp || {};
   const repo = app.repo || 'https://github.com/larsenv/PictoCard-Client';
   res.render('wii-app', {
     domain: config.domain,
-    version: app.version || '1.0.0',
+    version: await appVersion(repo, app.version || '1.3.7'),
     sourceUrl: repo,
     releasesUrl: `${repo}/releases`,
     downloadUrl: app.downloadUrl || `${repo}/releases/latest/download/PictoCard-Wii.zip`,
     downloadWiiUUrl: `${repo}/releases/latest/download/PictoCard-WiiU.zip`,
     download3dsUrl: `${repo}/releases/latest/download/PictoCard-3DS.zip`,
+    downloadSwitchUrl: `${repo}/releases/latest/download/PictoCard-Switch.zip`,
     downloadCiaUrl: `${repo}/releases/latest/download/PictoCard.cia`
   });
 });

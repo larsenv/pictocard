@@ -133,7 +133,7 @@ app.use(csrf({ multipartPaths: ['/create', '/card-preview', '/mii-import'] }));
 const SITEMAP_PAGES = [
   { path: '/', changefreq: 'weekly', priority: '1.0' },
   { path: '/wii', changefreq: 'monthly', priority: '0.7' },
-  { path: '/wii-app', changefreq: 'monthly', priority: '0.7' },
+  { path: '/app', changefreq: 'monthly', priority: '0.7' },
   { path: '/optout', changefreq: 'monthly', priority: '0.3' },
   { path: '/tos', changefreq: 'monthly', priority: '0.3' },
   { path: '/privacy', changefreq: 'monthly', priority: '0.3' }
