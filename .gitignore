@@ -2,6 +2,7 @@ node_modules/
 test-results/
 playwright-report/
 config.js
+config.ts
 uploads/
 *.log
 .env
@@ -10,3 +11,4 @@ data/verified-emails.json
 data/wc24-received/
 
 data/optouts.json
+public/js/

@@ -1,0 +1,9 @@
+{
+  // Playwright specs: Node code that also runs callbacks in the page, so the
+  // DOM types are needed alongside Node's.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"]
+  },
+  "include": ["playwright.config.ts", "tests/**/*.spec.ts", "types/**/*.d.ts"]
+}

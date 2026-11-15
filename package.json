@@ -2,12 +2,16 @@
   "name": "pictocard",
   "version": "1.0.0",
   "description": "Send customizable greeting cards by email or on Discord",
-  "main": "server.js",
+  "main": "server.ts",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
+    "build": "tsc -p client",
+    "prestart": "npm run build",
+    "start": "node --import ./instrument.ts server.ts",
+    "dev": "tsc -p client && (tsc -p client --watch --preserveWatchOutput & node --import ./instrument.ts --watch server.ts)",
+    "typecheck": "tsc && tsc -p tsconfig.e2e.json && tsc -p client --noEmit",
+    "pretest": "npm run build",
     "test": "playwright test",
-    "test:unit": "node --test --test-concurrency=1 tests/*.cjs",
+    "test:unit": "node --experimental-test-module-mocks --test --test-concurrency=1 tests/*.test.ts",
     "test:local": "PORT=3001 playwright test"
   },
   "repository": {
@@ -17,7 +21,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/larsenv/pictocard/issues"
   },
@@ -41,6 +45,16 @@
     "uuid": "^13.0.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.60.0"
+    "@playwright/test": "^1.60.0",
+    "@types/ejs": "^3.1.5",
+    "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.6",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

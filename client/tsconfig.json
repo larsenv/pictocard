@@ -1,0 +1,19 @@
+{
+  // Browser scripts. Each file is a classic script (no imports or exports),
+  // compiled to public/js/<name>.js and loaded with <script defer>.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "types": [],
+    "rootDir": ".",
+    "outDir": "../public/js",
+    "strict": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "removeComments": false,
+    "newLine": "lf"
+  },
+  "include": ["*.ts"]
+}
