@@ -70,6 +70,6 @@
     </main>
 
     <%- include('partials/footer') %>
-    <% if (wii) { %><script src="/js/wii-preview.js" defer></script><% } %>
+    <% if (wii) { %><script src="<%= asset('/js/wii-preview.js') %>" defer></script><% } %>
   </body>
 </html>

@@ -123,6 +123,33 @@ function getPresetImages() {
   return cachedPresets;
 }
 
+// A submitted preset is only ever a picture file directly inside the presets
+// folder: the name is reduced to its last part and must look like one of the
+// picture types the gallery lists. Anything else (a folder, "..", a field sent
+// twice) is simply no preset, where it used to end in a server error.
+async function readPreset(preset) {
+  if (typeof preset !== 'string' || !preset) return null;
+  const name = path.basename(preset);
+  if (!/^[^/\\]+\.(jpe?g|png|gif|webp)$/i.test(name)) return null;
+  try {
+    return await fs.promises.readFile(path.join(PRESETS_DIR, name));
+  } catch {
+    return null;
+  }
+}
+
+// A name as typed into the form: one line, no control characters, at most 80
+// characters (the field's own limit, which a hand-made request can ignore).
+const MAX_NAME_CHARS = 80;
+function cleanName(value) {
+  if (typeof value !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return [...value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()].slice(0, MAX_NAME_CHARS).join('').trim();
+}
+
+const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const isEmail = (value) => typeof value === 'string' && value.length <= 254 && VALID_EMAIL.test(value);
+
 function generateCode() {
   // Cryptographically secure 6-digit code (100000-999999)
   return String(crypto.randomInt(100000, 1000000));
@@ -161,7 +188,7 @@ function formDraft(req) {
     miiExpression: miiExpressionOf(req),
     recipientEmail: method === 'email' ? text('recipientEmail').trim() || null : null,
     recipientDiscord: method === 'discord' ? text('recipientDiscord').trim().replace(/^@/, '') || null : null,
-    senderName: text('senderName').trim(),
+    senderName: cleanName(body.senderName),
     senderEmail: method === 'email' ? text('senderEmail').trim() || null : null,
     cardText: text('cardText').replace(/\r\n?/g, '\n'),
     cardType: cardTypeOf(req),
@@ -328,10 +355,7 @@ function cardInputError(message) {
 async function readImage(req, field, stored, preset = '') {
   const file = req.files?.[field]?.[0];
   let buffer = file?.buffer || null;
-  if (!buffer && preset) {
-    const filename = path.join(PRESETS_DIR, path.basename(preset));
-    if (fs.existsSync(filename)) buffer = fs.readFileSync(filename);
-  }
+  if (!buffer && preset) buffer = await readPreset(preset);
   if (!buffer && req.session.pending?.[stored]) {
     buffer = Buffer.from(req.session.pending[stored], 'base64');
   }
@@ -658,6 +682,13 @@ router.post(
     if (!startRender(req, res)) return;
     normalizeWiiAttach(req);
     try {
+      if (req.body) {
+        req.body.senderName = cleanName(req.body.senderName);
+        // Addresses are trimmed once here so every later check sees the same value.
+        for (const key of ['recipientEmail', 'senderEmail']) {
+          if (typeof req.body[key] === 'string') req.body[key] = req.body[key].trim();
+        }
+      }
       await preserveDraftAssets(req);
       const {
         deliveryMethod,
@@ -745,7 +776,7 @@ router.post(
       const senderDiscordTrimmed =
         usingDiscord && req.session.discordUser ? req.session.discordUser.username : '';
       if (!usingDiscord && !usingWii) {
-        if (!senderEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) {
+        if (!isEmail(senderEmail)) {
           return redirectWithError('A valid sender email is required for verification.');
         }
       }
@@ -761,7 +792,7 @@ router.post(
       } else if (!recipientEmail && !recipientDiscord) {
         return redirectWithError('Please enter a recipient email or Discord username.');
       }
-      if (recipientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+      if (recipientEmail && !isEmail(recipientEmail)) {
         return redirectWithError('Please enter a valid recipient email address.');
       }
 
@@ -1169,29 +1200,43 @@ router.post('/send', async (req, res) => {
 router.get('/wii-app', (_req, res) => res.redirect(301, '/app'));
 
 // The version shown is the latest GitHub release's tag, cached for an hour.
-let latestVersion = { value: null, fetchedAt: 0 };
-async function appVersion(repo, fallback) {
-  const now = Date.now();
-  if (latestVersion.value && now - latestVersion.fetchedAt < 3600000) return latestVersion.value;
+// One lookup runs at a time however many visitors arrive together, and a page
+// that already has a version to show never waits for GitHub: it shows the one it
+// has while the newer one is fetched for the next visitor.
+const VERSION_TTL_MS = 60 * 60 * 1000;
+const VERSION_RETRY_MS = 5 * 60 * 1000;
+let latestVersion = { value: null, checkAfter: 0 };
+let versionLookup = null;
+
+async function fetchAppVersion(repo) {
   const m = /github\.com\/([^/]+\/[^/]+)/.exec(repo);
-  if (m) {
-    try {
-      const r = await fetch(`https://api.github.com/repos/${m[1]}/releases/latest`, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'pictocard-web' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const tag = String((await r.json()).tag_name || '').replace(/^v/, '');
-        if (/^\d+(\.\d+)*$/.test(tag)) {
-          latestVersion = { value: tag, fetchedAt: now };
-          return tag;
-        }
-      }
-    } catch (_) { /* fall back below */ }
+  if (!m) return null;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${m[1]}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'pictocard-web' },
+      signal: AbortSignal.timeout(4000)
+    });
+    if (!r.ok) return null;
+    const tag = String((await r.json()).tag_name || '').replace(/^v/, '');
+    return /^\d+(\.\d+)*$/.test(tag) ? tag : null;
+  } catch (_) {
+    return null;
   }
-  // Retry soon rather than hammering the API when it is unreachable.
-  if (latestVersion.value) latestVersion.fetchedAt = now - 3300000;
-  return latestVersion.value || fallback;
+}
+
+async function appVersion(repo, fallback) {
+  if (Date.now() >= latestVersion.checkAfter && !versionLookup) {
+    versionLookup = fetchAppVersion(repo).then((tag) => {
+      // Retry soon rather than hammering the API when it is unreachable.
+      latestVersion = tag
+        ? { value: tag, checkAfter: Date.now() + VERSION_TTL_MS }
+        : { value: latestVersion.value, checkAfter: Date.now() + VERSION_RETRY_MS };
+      versionLookup = null;
+      return latestVersion.value;
+    });
+  }
+  if (latestVersion.value) return latestVersion.value;
+  return (versionLookup && (await versionLookup)) || fallback;
 }
 
 router.get('/app', async (_req, res) => {
@@ -1199,7 +1244,7 @@ router.get('/app', async (_req, res) => {
   const repo = app.repo || 'https://github.com/larsenv/PictoCard-Client';
   res.render('wii-app', {
     domain: config.domain,
-    version: await appVersion(repo, app.version || '1.3.7'),
+    version: await appVersion(repo, app.version || '1.3.8'),
     sourceUrl: repo,
     releasesUrl: `${repo}/releases`,
     downloadUrl: app.downloadUrl || `${repo}/releases/latest/download/PictoCard-Wii.zip`,

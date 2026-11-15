@@ -116,6 +116,37 @@ test('email send needs a solved challenge, then the sender code', async (t) => {
   assert.equal(sent.cards.at(-1), 'friend@example.com');
 });
 
+test('a verified card survives a mail failure and is sent once', async (t) => {
+  const { call } = await fixture(t);
+  let res = await call('/send', { ...card, pow: solve((await call('/challenge', { purpose: 'send' })).body) });
+  assert.equal(res.status, 200);
+  const { ticket } = res.body;
+  const { code } = sent.codes.at(-1);
+
+  const sendCard = email.sendCard;
+  t.after(() => { email.sendCard = sendCard; });
+  email.sendCard = async () => { throw new Error('mail server down'); };
+  res = await call('/verify', { ticket, code });
+  assert.equal(res.status, 502, 'a mail failure is reported');
+  assert.ok(api.tickets.has(ticket), 'the ticket is kept so the same code can be tried again');
+
+  // while a send is in flight a second request must not send the card again
+  let release;
+  const delivered = [];
+  email.sendCard = (to) => new Promise((resolve) => { release = () => { delivered.push(to); resolve(); }; });
+  const first = call('/verify', { ticket, code });
+  while (!release) await new Promise((resolve) => setTimeout(resolve, 5));
+  res = await call('/verify', { ticket, code });
+  assert.equal(res.status, 409, 'a second request is refused while the card is being sent');
+  release();
+  res = await first;
+  assert.equal(res.status, 200);
+  assert.deepEqual(delivered, ['friend@example.com']);
+  assert.equal(api.tickets.has(ticket), false, 'a sent ticket is gone');
+  res = await call('/verify', { ticket, code });
+  assert.equal(res.status, 410);
+});
+
 test('challenges are bound to purpose', async (t) => {
   const { call } = await fixture(t);
   const pow = solve((await call('/challenge', { purpose: 'friend' })).body);

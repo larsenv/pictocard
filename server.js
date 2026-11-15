@@ -3,10 +3,12 @@ require('./instrument.js');
 const Sentry = require('@sentry/node');
 const express = require('express');
 const session = require('express-session');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
-const { rateLimit, csrf } = require('./lib/middleware');
+const { csrf } = require('./lib/middleware');
 const { BoundedMemoryStore } = require('./lib/sessionStore');
+const { asset, isVersioned, PUBLIC_DIR } = require('./lib/assets');
 
 let config;
 try {
@@ -67,7 +69,7 @@ if (!config.optoutHashSecret) {
 // ── Security headers ─────────────────────────────────────────────────────────
 // Scripts must come from this site (or Turnstile) or carry the per-request nonce.
 app.use((_req, res, next) => {
-  const nonce = require('crypto').randomBytes(16).toString('base64');
+  const nonce = crypto.randomBytes(16).toString('base64');
   res.locals.nonce = nonce;
   res.set({
     'Content-Security-Policy': [
@@ -101,33 +103,6 @@ app.use((_req, res, next) => {
 // parser and uses proof-of-work challenges instead of cookies and captchas.
 app.use('/api/v1/pictochat', require('./routes/pictochat').api);
 app.use('/api/v1', require('./routes/api'));
-
-// ── Body parsers ─────────────────────────────────────────────────────────────
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
-
-// ── Sessions (in-memory, no persistent storage) ──────────────────────────────
-// Sessions hold the pending card's images, so the store sweeps expired
-// sessions and caps the memory they can take (see lib/sessionStore.js).
-app.use(
-  session({
-    secret: config.sessionSecret,
-    store: new BoundedMemoryStore({ maxSessions: 5000, maxBytes: 512 * 1024 * 1024, ttlMs: 30 * 60 * 1000 }),
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      // Set secure:true when the app is served over HTTPS (production).
-      // Behind a reverse proxy, ensure trust proxy is enabled above.
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 30 * 60 * 1000 // 30 minutes
-    }
-  })
-);
-
-// ── CSRF protection (all state-changing routes) ───────────────────────────────
-app.use(csrf({ multipartPaths: ['/create', '/card-preview', '/mii-import'] }));
 
 // ── robots.txt and sitemap.xml (built from the configured domain) ───────────
 const SITEMAP_PAGES = [
@@ -168,7 +143,52 @@ app.get('/sitemap.xml', (_req, res) => {
 });
 
 // ── Static files ─────────────────────────────────────────────────────────────
-app.use(express.static(path.join(__dirname, 'public')));
+// Served before the body parsers, sessions and CSRF: a stylesheet or a picture
+// needs none of them, and behind them every asset request would load (and
+// parse) the visitor's session, which holds their card's pictures, and would
+// start a session for every crawler. Stylesheets and scripts are linked with a
+// content hash (lib/assets.js), so those are cached for good.
+app.locals.asset = asset;
+
+app.use(
+  express.static(PUBLIC_DIR, {
+    setHeaders(res, file) {
+      if (isVersioned(res.req.query.v)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      else if (/\.(woff2?|ttf|otf)$/i.test(file)) res.set('Cache-Control', 'public, max-age=2592000');
+      else if (/\.(png|jpe?g|gif|webp|svg|ico)$/i.test(file)) res.set('Cache-Control', 'public, max-age=86400');
+      else res.set('Cache-Control', 'public, max-age=300');
+    }
+  })
+);
+
+// ── Body parsers ─────────────────────────────────────────────────────────────
+// The forms post flat key/value fields, so the simple parser is enough; the
+// extended one would turn a[b]=c into nested objects the routes never expect.
+app.use(express.urlencoded({ extended: false, limit: '100kb', parameterLimit: 100 }));
+app.use(express.json({ limit: '100kb' }));
+
+// ── Sessions (in-memory, no persistent storage) ──────────────────────────────
+// Sessions hold the pending card's images, so the store sweeps expired
+// sessions and caps the memory they can take (see lib/sessionStore.js).
+app.use(
+  session({
+    secret: config.sessionSecret,
+    store: new BoundedMemoryStore({ maxSessions: 5000, maxBytes: 512 * 1024 * 1024, ttlMs: 30 * 60 * 1000 }),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      // Set secure:true when the app is served over HTTPS (production).
+      // Behind a reverse proxy, ensure trust proxy is enabled above.
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 30 * 60 * 1000 // 30 minutes
+    }
+  })
+);
+
+// ── CSRF protection (all state-changing routes) ───────────────────────────────
+app.use(csrf({ multipartPaths: ['/create', '/card-preview', '/mii-import'] }));
 
 // ── Routes ───────────────────────────────────────────────────────────────────
 app.use('/', require('./routes/index'));

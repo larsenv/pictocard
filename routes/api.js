@@ -212,6 +212,11 @@ const handle = (fn) => async (req, res) => {
   }
 };
 
+// A ceiling on everything one address may ask of the API, checked before any
+// body is read: without it the 16 MB bodies below were buffered and parsed for
+// as many requests as a client cared to make, whatever the route's own limit.
+router.use(limiter(60_000, 240, 'Too many requests. Please wait a minute.'));
+
 // Body parsing for this router only: pictures travel as Base64 in the JSON.
 router.use(express.json({ limit: '16mb' }));
 router.use((err, _req, res, next) => {
@@ -308,11 +313,24 @@ router.post('/mii-faces', limiter(60_000, 40, 'Too many Mii previews. Please wai
 // is capped because the size parameters allow far more combinations than
 // memory could hold, and the oldest entry is dropped when it is full.
 const SHEET_CACHE_MAX = 24;
-const sheetCache = new Map();
-async function letterheadSheet(w, h, cols) {
+const sheetCache = new Map(); // size -> Promise of the sheet, least recently used first
+function letterheadSheet(w, h, cols) {
   const key = `${w}x${h}x${cols}`;
-  if (sheetCache.has(key)) return sheetCache.get(key);
-  if (sheetCache.size >= SHEET_CACHE_MAX) sheetCache.delete(sheetCache.keys().next().value);
+  let sheet = sheetCache.get(key);
+  if (sheet) {
+    sheetCache.delete(key);
+  } else {
+    // The promise is cached, so requests that arrive while a sheet is being
+    // built wait for that one instead of each building their own.
+    sheet = buildLetterheadSheet(w, h, cols);
+    sheet.catch(() => sheetCache.delete(key));
+    if (sheetCache.size >= SHEET_CACHE_MAX) sheetCache.delete(sheetCache.keys().next().value);
+  }
+  sheetCache.set(key, sheet);
+  return sheet;
+}
+
+async function buildLetterheadSheet(w, h, cols) {
   const ids = wiiMail.letterheadGroups().flatMap((g) => g.items.map((l) => l.id));
   const rows = Math.max(1, Math.ceil(ids.length / cols));
   const tiles = await Promise.all(ids.map(async (id, i) => {
@@ -328,9 +346,7 @@ async function letterheadSheet(w, h, cols) {
     .composite(tiles.filter(Boolean))
     .jpeg({ quality: 82, progressive: false, chromaSubsampling: '4:2:0' })
     .toBuffer();
-  const sheet = { w, h, cols, ids, image: image.toString('base64') };
-  sheetCache.set(key, sheet);
-  return sheet;
+  return { w, h, cols, ids, image: image.toString('base64') };
 }
 
 router.post('/letterhead-sheet', limiter(60_000, 10, 'Too many requests. Please wait a minute.'), handle(async (req, res) => {
@@ -456,6 +472,7 @@ router.post('/verify', verifyLimiter, handle(async (req, res) => {
   if (!ticket || ticket.expires < Date.now() || ticket.ip !== req.ip) {
     throw new ApiError(410, 'This card expired. Please send it again.');
   }
+  if (ticket.sending) throw new ApiError(409, 'This card is already being sent. Please wait a moment.');
   const code = typeof body.code === 'string' ? body.code.trim() : '';
   if (!safeEqual(code, ticket.code)) {
     ticket.attempts++;
@@ -465,11 +482,23 @@ router.post('/verify', verifyLimiter, handle(async (req, res) => {
     }
     throw new ApiError(422, 'Incorrect code. Please try again.');
   }
-  tickets.delete(body.ticket);
   if (emailOptOuts.has(hashEmail(ticket.recipientEmail))) {
+    tickets.delete(body.ticket);
     throw new ApiError(422, 'That recipient has opted out of receiving PictoCards.');
   }
-  await email.sendCard(ticket.recipientEmail, ticket.senderName, ticket.cardText, ticket.card, ticket.senderEmail);
+  // The code was right. If the mail server is briefly unavailable the ticket is
+  // kept, so the same code can be tried again instead of starting over (a new
+  // anti-spam check, upload and code). `sending` stops a second request from
+  // sending the card twice in the meantime.
+  ticket.sending = true;
+  try {
+    await email.sendCard(ticket.recipientEmail, ticket.senderName, ticket.cardText, ticket.card, ticket.senderEmail);
+  } catch (error) {
+    ticket.sending = false;
+    console.error('[api verify] sendCard FAILED', error.message);
+    throw new ApiError(502, 'The card could not be sent just now. Please try again in a moment.');
+  }
+  tickets.delete(body.ticket);
   email.sendCardConfirmation(ticket.senderEmail, ticket.senderName, ticket.recipientEmail, ticket.card)
     .catch((error) => console.error('[api sendCardConfirmation]', error.message));
   recordSend(req.ip);

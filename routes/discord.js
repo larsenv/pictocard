@@ -82,7 +82,8 @@ router.get('/callback', async (req, res) => {
         grant_type: 'authorization_code',
         code,
         redirect_uri: config.discord.redirectUri
-      })
+      }),
+      signal: AbortSignal.timeout(10_000)
     });
 
     if (!tokenRes.ok) throw new Error(`Token exchange failed: ${tokenRes.status}`);
@@ -91,7 +92,8 @@ router.get('/callback', async (req, res) => {
 
     // Fetch the authenticated user's profile
     const userRes = await fetch('https://discord.com/api/users/@me', {
-      headers: { Authorization: `Bearer ${access_token}` }
+      headers: { Authorization: `Bearer ${access_token}` },
+      signal: AbortSignal.timeout(10_000)
     });
 
     if (!userRes.ok) throw new Error(`User fetch failed: ${userRes.status}`);
@@ -101,10 +103,23 @@ router.get('/callback', async (req, res) => {
     // fall back to username for older accounts
     const displayName = user.global_name || user.username;
 
+    if (typeof user.id !== 'string' || typeof user.username !== 'string' || !user.id || !user.username) {
+      throw new Error('Discord returned an incomplete profile');
+    }
+
+    // Signing in starts a fresh session ID, so an ID that someone else planted
+    // in this browser beforehand does not become a signed-in session. The card
+    // being written is carried over.
+    const { pending, formError } = req.session;
+    if (typeof req.session.regenerate === 'function') {
+      await new Promise((resolve, reject) => req.session.regenerate((error) => (error ? reject(error) : resolve())));
+    }
+    if (pending) req.session.pending = pending;
+    if (formError) req.session.formError = formError;
     req.session.discordUser = {
       id: user.id,
       username: user.username,
-      displayName
+      displayName: String(displayName).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80) || user.username
     };
 
     res.redirect('/');
