@@ -78,7 +78,7 @@ test('static files are served without starting a session', async (t) => {
   await new Promise<void>((resolve) => (listening.listening ? resolve() : listening.once('listening', () => resolve())));
   const base = `http://127.0.0.1:${(listening.address() as AddressInfo).port}`;
 
-  for (const file of ['/css/main.css', '/images/logo.png', '/robots.txt', '/sitemap.xml']) {
+  for (const file of ['/css/main.css', '/images/logo.png', '/robots.txt', '/sitemap.xml', '/icards-alternative', '/send-message-to-wii', '/discord-greeting-cards']) {
     const res = await fetch(base + file);
     assert.equal(res.status, 200, file);
     assert.equal(res.headers.get('set-cookie'), null, `${file} must not set a cookie`);

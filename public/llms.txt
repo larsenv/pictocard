@@ -13,6 +13,9 @@
 - [Send a PictoCard](https://pictocard.net/): the card creator and FAQ
 - [Add PictoCard to your Wii](https://pictocard.net/wii): one-time friend request so a Wii can receive PictoCards
 - [PictoCard app](https://pictocard.net/app): free homebrew app for Wii, Wii U, 3DS and Switch to send cards by email or to a Wii Message Board
+- [iCards alternative](https://pictocard.net/icards-alternative): what PictoCard offers if you miss sending cards from the Wii iCards channel
+- [Send a message to a Wii](https://pictocard.net/send-message-to-wii): how to deliver a letter to a Wii Message Board
+- [Greeting cards on Discord](https://pictocard.net/discord-greeting-cards): send a card as a Discord DM
 - [Opt out or opt in](https://pictocard.net/optout): email, Wii and Discord preferences
 - [Privacy](https://pictocard.net/privacy) and [Terms](https://pictocard.net/tos)
 

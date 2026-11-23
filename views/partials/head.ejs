@@ -19,8 +19,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="PictoCard" />
 <meta property="og:locale" content="en_US" />
-<meta property="og:image:alt" content="PictoCard logo" />
-<meta property="og:image" content="<%= domain %>/apple-touch-icon.png" />
+<meta property="og:image:alt" content="PictoCard: send a free greeting card by email, Discord or Wii Message Board" />
+<meta property="og:image" content="<%= domain %>/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
 <% if (typeof ogUrl !== 'undefined' && ogUrl) { %>
 <meta property="og:url" content="<%- ogUrl %>" />
 <% } %>
@@ -29,8 +31,8 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="<%- (typeof ogTitle !== 'undefined' && ogTitle) ? ogTitle : 'PictoCard' %>" />
 <meta name="twitter:description" content="<%- (typeof ogDescription !== 'undefined' && ogDescription) ? ogDescription : 'Send customizable greeting cards by email or Discord' %>" />
-<meta name="twitter:image" content="<%= domain %>/apple-touch-icon.png" />
-<meta name="twitter:image:alt" content="PictoCard logo" />
+<meta name="twitter:image" content="<%= domain %>/og-image.png" />
+<meta name="twitter:image:alt" content="PictoCard: send a free greeting card by email, Discord or Wii Message Board" />
 
 <!-- Structured Data -->
 <script type="application/ld+json">

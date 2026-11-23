@@ -11,6 +11,7 @@ import { asset, isVersioned, PUBLIC_DIR } from './lib/assets.ts';
 import config from './lib/config.ts';
 import { initBot } from './lib/discordBot.ts';
 import { errorMessage } from './lib/errors.ts';
+import { GUIDES } from './lib/guides.ts';
 import { csrf } from './lib/middleware.ts';
 import { BoundedMemoryStore } from './lib/sessionStore.ts';
 import { startPolling as startWc24 } from './lib/wc24.ts';
@@ -106,13 +107,15 @@ app.use('/api/v1/pictochat', pictochatApi);
 app.use('/api/v1', apiRouter);
 
 // ── robots.txt and sitemap.xml (built from the configured domain) ───────────
+// lastmod is bumped by hand when a page's content changes.
 const SITEMAP_PAGES = [
-  { path: '/', changefreq: 'weekly', priority: '1.0' },
-  { path: '/wii', changefreq: 'monthly', priority: '0.7' },
-  { path: '/app', changefreq: 'monthly', priority: '0.7' },
-  { path: '/optout', changefreq: 'monthly', priority: '0.3' },
-  { path: '/tos', changefreq: 'monthly', priority: '0.3' },
-  { path: '/privacy', changefreq: 'monthly', priority: '0.3' }
+  { path: '/', changefreq: 'weekly', priority: '1.0', lastmod: '2026-11-23' },
+  ...GUIDES.map((g) => ({ path: `/${g.slug}`, changefreq: 'monthly', priority: '0.8', lastmod: '2026-11-23' })),
+  { path: '/wii', changefreq: 'monthly', priority: '0.7', lastmod: '2026-11-23' },
+  { path: '/app', changefreq: 'monthly', priority: '0.7', lastmod: '2026-11-23' },
+  { path: '/optout', changefreq: 'monthly', priority: '0.3', lastmod: '2026-11-23' },
+  { path: '/tos', changefreq: 'monthly', priority: '0.3', lastmod: '2026-03-09' },
+  { path: '/privacy', changefreq: 'monthly', priority: '0.3', lastmod: '2026-10-12' }
 ];
 const AI_CRAWLERS = [
   'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot',
@@ -133,7 +136,8 @@ app.get('/robots.txt', (_req, res) => {
 app.get('/sitemap.xml', (_req, res) => {
   const urls = SITEMAP_PAGES.map(
     (p) => `  <url>
-    <loc>${config.domain}${p.path === '/' ? '/' : p.path}</loc>
+    <loc>${config.domain}${p.path}</loc>
+    <lastmod>${p.lastmod}</lastmod>
     <changefreq>${p.changefreq}</changefreq>
     <priority>${p.priority}</priority>
   </url>`
@@ -161,6 +165,11 @@ app.use(
     }
   })
 );
+
+// Public landing pages: static, so they stay ahead of the session and CSRF layers.
+for (const guide of GUIDES) {
+  app.get(`/${guide.slug}`, (_req, res) => res.render('guide', { guide, domain: config.domain }));
+}
 
 // ── Body parsers ─────────────────────────────────────────────────────────────
 // The forms post flat key/value fields, so the simple parser is enough; the

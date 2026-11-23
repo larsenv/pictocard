@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%- include('partials/head', {
+      metaDescription: guide.description,
+      ogTitle: guide.title,
+      ogDescription: guide.description,
+      ogUrl: domain + '/' + guide.slug,
+      canonicalUrl: domain + '/' + guide.slug,
+      faq: guide.faq
+    }) %>
+  </head>
+  <body>
+    <%- include('partials/header') %>
+
+    <main class="container container-narrow">
+      <section class="hero">
+        <h1><%= guide.h1 %></h1>
+        <p class="hero-sub"><%= guide.intro %></p>
+        <p><a href="/" class="btn btn-primary">Send a PictoCard</a></p>
+      </section>
+
+      <% guide.sections.forEach(function (s) { %>
+      <section>
+        <h2><%= s.h %></h2>
+        <p><%= s.p %></p>
+      </section>
+      <% }) %>
+
+      <section class="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Frequently Asked Questions</h2>
+        <% guide.faq.forEach(function (f) { %>
+        <h3><%= f.q %></h3>
+        <p><%= f.a %></p>
+        <% }) %>
+      </section>
+    </main>
+
+    <%- include('partials/footer') %>
+  </body>
+</html>
