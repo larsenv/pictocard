@@ -60,7 +60,9 @@ router.get('/callback', async (req, res) => {
   const states = activeStates(key);
   const expectedState = states.find((entry) => entry.value === state);
   // Consume independently of session saves: concurrent callbacks must not restore a used state.
-  pendingStates.set(key, states.filter((entry) => entry.value !== state));
+  const remaining = states.filter((entry) => entry.value !== state);
+  if (remaining.length) pendingStates.set(key, remaining);
+  else pendingStates.delete(key);
   if (
     typeof code !== 'string' || !code ||
     typeof state !== 'string' || !expectedState || state !== expectedState.value

@@ -43,7 +43,14 @@ function registerAvailableFonts(): void {
   }
 }
 registerAvailableFonts();
-registerFont(path.join(FONTS_DIR, 'rodinntlg-bold.ttf'), { family: 'rodinntlg', weight: 'bold' });
+const rodinBoldPath = path.join(FONTS_DIR, 'rodinntlg-bold.ttf');
+if (fs.existsSync(rodinBoldPath)) {
+  try {
+    registerFont(rodinBoldPath, { family: 'rodinntlg', weight: 'bold' });
+  } catch {
+    // Font file present but failed to register - not fatal
+  }
+}
 
 // Fetch an image buffer from a URL, return null on failure
 async function fetchImageBuffer(url: string): Promise<Buffer | null> {
@@ -264,7 +271,12 @@ export async function generateCard({
   }
   // ---- Determine canvas dimensions ----
   // Natural size, respecting EXIF orientation (sharp reports pre-rotation dims).
-  const meta = await sharp(imageBuffer).metadata();
+  let meta: Metadata;
+  try {
+    meta = await sharp(imageBuffer).metadata();
+  } catch {
+    throw new CodedError('That picture could not be read. Please choose another image.', 'CARD_INPUT');
+  }
   const swap = (meta.orientation ?? 0) >= 5;
   const naturalW = (swap ? meta.height : meta.width) || 1;
   const naturalH = (swap ? meta.width : meta.height) || 1;

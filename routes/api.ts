@@ -216,6 +216,7 @@ async function wiiAttachment(draft: Draft, options: RenderOptions): Promise<Buff
 
 // Small baseline JPEGs that the Wii can decode and show quickly.
 const forScreen = (input: Buffer, width = 600, height = 440): Promise<Buffer> => sharp(input)
+  .rotate()
   .flatten({ background: '#ffffff' })
   .resize({ width, height, fit: 'inside', withoutEnlargement: true })
   .jpeg({ quality: 82, progressive: false, chromaSubsampling: '4:2:0' })
@@ -331,7 +332,7 @@ router.post('/preview', limiter(60_000, 30, 'Preview updates are paused. Try aga
 const MAX_FACES = 16;
 router.post('/mii-faces', limiter(60_000, 40, 'Too many Mii previews. Please wait a minute.'), handle(async (req, res) => {
   const list = Array.isArray(req.body && req.body.miis) ? req.body.miis.slice(0, MAX_FACES) : [];
-  const size = Math.min(96, Math.max(24, Number(req.body && req.body.size) || 48));
+  const size = Math.min(96, Math.max(24, Math.round(Number(req.body && req.body.size)) || 48));
   const faces = await Promise.all(list.map(async (value: unknown) => {
     try {
       const image = await renderMiiImage(validateMiiData(decodeBase64(value, 'Mii')), size);

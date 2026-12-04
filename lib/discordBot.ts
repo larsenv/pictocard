@@ -102,62 +102,68 @@ export async function initBot(): Promise<void> {
   botClient = client;
 
   client.on('interactionCreate', async (interaction) => {
-    if (interaction.isButton() && interaction.customId.startsWith('thank_sender:')) {
-      const senderUserId = interaction.customId.slice('thank_sender:'.length);
-      if (senderUserId) {
-        const thanksKey = `${interaction.message.id}:${interaction.user.id}`;
-        if (sentThanks.has(thanksKey)) {
-          await interaction.reply({
-            content: '⚠️ You have already sent your thanks for this PictoCard!',
-            flags: MessageFlags.Ephemeral
-          });
-          return;
+    try {
+      if (interaction.isButton() && interaction.customId.startsWith('thank_sender:')) {
+        const senderUserId = interaction.customId.slice('thank_sender:'.length);
+        if (senderUserId) {
+          const thanksKey = `${interaction.message.id}:${interaction.user.id}`;
+          if (sentThanks.has(thanksKey)) {
+            await interaction.reply({
+              content: '⚠️ You have already sent your thanks for this PictoCard!',
+              flags: MessageFlags.Ephemeral
+            });
+            return;
+          }
+          try {
+            const sender = await client.users.fetch(senderUserId);
+            const dmChannel = await sender.createDM();
+            const thankerName = interaction.user.displayName || interaction.user.username;
+            await dmChannel.send({
+              content: `💌 **${plainName(thankerName)}** says thank you for the PictoCard!`,
+              allowedMentions: NO_MENTIONS
+            });
+            recordThanks(thanksKey);
+            await interaction.reply({
+              content: '✅ Your thanks has been sent!',
+              flags: MessageFlags.Ephemeral
+            });
+          } catch (err) {
+            console.error('[Discord] thank_sender interaction error:', errorMessage(err));
+            if (!interaction.replied && !interaction.deferred) {
+              await interaction.reply({
+                content: 'Could not send your thanks. Please try again.',
+                flags: MessageFlags.Ephemeral
+              }).catch(() => {});
+            }
+          }
         }
-        try {
-          const sender = await client.users.fetch(senderUserId);
-          const dmChannel = await sender.createDM();
-          const thankerName = interaction.user.displayName || interaction.user.username;
-          await dmChannel.send({
-            content: `💌 **${plainName(thankerName)}** says thank you for the PictoCard!`,
-            allowedMentions: NO_MENTIONS
-          });
-          recordThanks(thanksKey);
-          await interaction.reply({
-            content: '✅ Your thanks has been sent!',
-            flags: MessageFlags.Ephemeral
-          });
-        } catch (err) {
-          console.error('[Discord] thank_sender interaction error:', errorMessage(err));
-          await interaction.reply({
-            content: 'Could not send your thanks. Please try again.',
-            flags: MessageFlags.Ephemeral
-          });
-        }
+        return;
       }
-      return;
-    }
 
-    if (!interaction.isChatInputCommand()) return;
+      if (!interaction.isChatInputCommand()) return;
 
-    const username = interaction.user.username;
+      const username = interaction.user.username;
 
-    // Both the username and the ID are recorded: usernames can be changed or
-    // given up, so the ID is what makes an opt-out stick.
-    if (interaction.commandName === 'optout') {
-      optedOutUsers.add(username);
-      optedOutUsers.add(interaction.user.id);
-      await interaction.reply({
-        content:
-          '✅ You have opted out of receiving PictoCards via Discord. Use `/optin` to reverse this.',
-        flags: MessageFlags.Ephemeral
-      });
-    } else if (interaction.commandName === 'optin') {
-      optedOutUsers.delete(username);
-      optedOutUsers.delete(interaction.user.id);
-      await interaction.reply({
-        content: '✅ You have opted back in to receiving PictoCards via Discord.',
-        flags: MessageFlags.Ephemeral
-      });
+      // Both the username and the ID are recorded: usernames can be changed or
+      // given up, so the ID is what makes an opt-out stick.
+      if (interaction.commandName === 'optout') {
+        optedOutUsers.add(username);
+        optedOutUsers.add(interaction.user.id);
+        await interaction.reply({
+          content:
+            '✅ You have opted out of receiving PictoCards via Discord. Use `/optin` to reverse this.',
+          flags: MessageFlags.Ephemeral
+        });
+      } else if (interaction.commandName === 'optin') {
+        optedOutUsers.delete(username);
+        optedOutUsers.delete(interaction.user.id);
+        await interaction.reply({
+          content: '✅ You have opted back in to receiving PictoCards via Discord.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
+    } catch (err) {
+      console.error('[Discord] interactionCreate error:', errorMessage(err));
     }
   });
 

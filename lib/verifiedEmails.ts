@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import config from './config.ts';
+import { errorMessage } from './errors.ts';
 
 const FILE = path.join(import.meta.dirname, '..', 'data', 'verified-emails.json');
 const MAX_PER_USER = 20;
@@ -37,8 +38,12 @@ export function markVerified(discordUserId: string | null | undefined, email: st
   const list = new Set(all[id] || []);
   list.add(hash(email));
   all[id] = [...list].slice(-MAX_PER_USER);
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(all));
-  fs.renameSync(tmp, FILE);
+  try {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    const tmp = `${FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(all));
+    fs.renameSync(tmp, FILE);
+  } catch (err) {
+    console.error('[verifiedEmails] could not save:', errorMessage(err));
+  }
 }

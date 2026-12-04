@@ -98,7 +98,7 @@ function parseUrl(raw: unknown): URL {
   return url;
 }
 
-function request(url: URL): Promise<IncomingMessage> {
+function request(url: URL, trackReq?: (req: http.ClientRequest) => void): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
     const client = url.protocol === 'https:' ? https : http;
     const req = client.request(
@@ -111,6 +111,7 @@ function request(url: URL): Promise<IncomingMessage> {
       },
       resolve
     );
+    trackReq?.(req);
     req.on('timeout', () => req.destroy(importError('That server took too long to respond.')));
     req.on('error', (err) =>
       reject(errorCode(err) === 'IMAGE_IMPORT' ? err : importError('Could not download that URL.'))
@@ -121,27 +122,36 @@ function request(url: URL): Promise<IncomingMessage> {
 
 /** The downloaded bytes (not yet validated as an image). */
 export async function downloadImage(rawUrl: unknown): Promise<Buffer> {
-  let active: IncomingMessage | null = null;
+  let activeReq: http.ClientRequest | null = null;
+  let activeRes: IncomingMessage | null = null;
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       const error = importError('The download took too long.');
-      (active as IncomingMessage | null)?.destroy(error);
+      activeReq?.destroy(error);
+      activeRes?.destroy(error);
       reject(error);
     }, TOTAL_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([download(rawUrl, (res) => { active = res; }), deadline]);
+    return await Promise.race([
+      download(rawUrl, (req) => { activeReq = req; }, (res) => { activeRes = res; }),
+      deadline
+    ]);
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function download(rawUrl: unknown, track: (res: IncomingMessage) => void): Promise<Buffer> {
+async function download(
+  rawUrl: unknown,
+  trackReq: (req: http.ClientRequest) => void,
+  trackRes: (res: IncomingMessage) => void
+): Promise<Buffer> {
   let url = parseUrl(rawUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const res = await request(url);
-    track(res);
+    const res = await request(url, trackReq);
+    trackRes(res);
     const status = res.statusCode ?? 0;
     if (status >= 300 && status < 400 && res.headers.location) {
       res.resume();
