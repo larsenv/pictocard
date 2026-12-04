@@ -101,6 +101,10 @@ export async function initBot(): Promise<void> {
 
   botClient = client;
 
+  client.on('error', (err) => {
+    console.error('[Discord] Client error:', errorMessage(err));
+  });
+
   client.on('interactionCreate', async (interaction) => {
     try {
       if (interaction.isButton() && interaction.customId.startsWith('thank_sender:')) {
