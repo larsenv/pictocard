@@ -173,6 +173,10 @@ function formDraft(req: Request): PendingCard & { cardText: string; wiiCardText:
   const submittedBackground = text('cardBackground');
   const cardBackground = submittedBackground === 'light' || submittedBackground === 'dark'
     ? submittedBackground : previous.cardBackground === 'dark' ? 'dark' : 'light';
+  const rawFont = text('fontFamily');
+  const validFont = FONTS.some((f) => f.family === rawFont) ? rawFont : '';
+  const rawColor = text('textColor');
+  const validColor = /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : '';
   return {
     originalImage: req.draftAssets?.originalImage ?? previous.originalImage ?? null,
     miiData: req.draftAssets?.miiData !== undefined ? req.draftAssets.miiData : retainedCardMii(req),
@@ -183,8 +187,8 @@ function formDraft(req: Request): PendingCard & { cardText: string; wiiCardText:
     senderEmail: method === 'email' ? text('senderEmail').trim() || null : null,
     cardText: text('cardText').replace(/\r\n?/g, '\n'),
     cardType: cardTypeOf(req),
-    fontFamily: text('fontFamily') || previous.fontFamily || 'rodinntlg',
-    textColor: text('textColor') || (!submittedBackground && previous.textColor) || (cardBackground === 'dark' ? '#f5f5f7' : '#111111'),
+    fontFamily: validFont || previous.fontFamily || 'rodinntlg',
+    textColor: validColor || (!submittedBackground && previous.textColor) || (cardBackground === 'dark' ? '#f5f5f7' : '#111111'),
     cardBackground,
     verifyViaDiscord: method === 'discord',
     wiiTab: method === 'wii',
@@ -735,8 +739,10 @@ router.post(
       const usingWii = deliveryMethod === 'wii';
       const cardBackground = formDraft(req).cardBackground;
       const cardType = cardTypeOf(req);
-      const fontFamily = submittedFont || req.session.pending?.fontFamily || 'rodinntlg';
-      const textColor = submittedColor || (!submittedBackground && req.session.pending?.textColor) ||
+      const validFont = typeof submittedFont === 'string' && FONTS.some((f) => f.family === submittedFont) ? submittedFont : '';
+      const validColor = typeof submittedColor === 'string' && /^#[0-9a-f]{6}$/i.test(submittedColor) ? submittedColor : '';
+      const fontFamily = validFont || req.session.pending?.fontFamily || 'rodinntlg';
+      const textColor = validColor || (!submittedBackground && req.session.pending?.textColor) ||
         (cardBackground === 'dark' ? '#f5f5f7' : '#111111');
       const cardText = typeof submittedText === 'string' ? submittedText.replace(/\r\n?/g, '\n') : '';
       const wiiCardText = typeof submittedCardText === 'string' ? submittedCardText.replace(/\r\n?/g, '\n') : '';
