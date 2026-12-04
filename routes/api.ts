@@ -452,6 +452,10 @@ router.post('/send', sendIpLimiter, sendRecipientLimiter, senderLimiter, renderW
     await moderate(draft);
 
     const card = await renderCard(draft, { signed: true });
+    if (tickets.size >= MAX_TICKETS) {
+      const now = Date.now();
+      for (const [tid, t] of tickets) if (t.expires < now) tickets.delete(tid);
+    }
     if (tickets.size >= MAX_TICKETS) throw new ApiError(503, 'PictoCard is busy. Please try again shortly.');
     const id = crypto.randomBytes(18).toString('base64url');
     const code = String(crypto.randomInt(100000, 1000000));

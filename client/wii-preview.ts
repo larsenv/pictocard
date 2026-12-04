@@ -82,7 +82,7 @@ interface WiiPreviewData {
     animation = null;
     transitioning = false;
     data = value;
-    page = Math.min(page, data.native.pages.length - 1);
+    page = Math.max(0, Math.min(page, data.native.pages.length - 1));
     if (!data.image) viewingAttachment = false;
     if (data.image && attachment.src !== data.image) attachment.src = data.image;
     fitAttachment();
@@ -130,5 +130,8 @@ interface WiiPreviewData {
   next.addEventListener('click', () => { if (data && page < data.native.pages.length - 1) { page++; display(); } });
   document.addEventListener('wii-preview-update', (event) => update((event as CustomEvent<WiiPreviewData>).detail));
   const initial = document.getElementById('wiiPreviewData');
-  if (initial) update(JSON.parse(initial.textContent || 'null'));
+  if (initial) {
+    const parsed = JSON.parse(initial.textContent || 'null') as WiiPreviewData | null;
+    if (parsed) update(parsed);
+  }
 })();

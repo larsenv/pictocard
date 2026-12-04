@@ -72,10 +72,14 @@ function saveFriend(code: string): boolean {
   friends.add(code);
   // Written to a temporary file and renamed, so a crash mid-write cannot leave
   // a half-written list behind.
-  fs.mkdirSync(path.dirname(FRIENDS_FILE), { recursive: true });
-  const tmp = `${FRIENDS_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify([...friends], null, 2));
-  fs.renameSync(tmp, FRIENDS_FILE);
+  try {
+    fs.mkdirSync(path.dirname(FRIENDS_FILE), { recursive: true });
+    const tmp = `${FRIENDS_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify([...friends], null, 2));
+    fs.renameSync(tmp, FRIENDS_FILE);
+  } catch (err) {
+    console.error('[WC24] could not save friend list:', errorMessage(err));
+  }
   return true;
 }
 

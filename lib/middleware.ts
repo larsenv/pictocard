@@ -46,10 +46,12 @@ export function rateLimit({ windowMs, max, message = 'Too many requests. Please 
   };
 }
 
-function submittedToken(req: Request): unknown {
+function submittedToken(req: Request): string | undefined {
   const bodyToken = req.body && (req.body as Record<string, unknown>)._csrf;
+  if (typeof bodyToken === 'string' && bodyToken) return bodyToken;
   const headerToken = req.headers['x-csrf-token'];
-  return bodyToken || headerToken;
+  if (typeof headerToken === 'string' && headerToken) return headerToken;
+  return undefined;
 }
 
 /**
@@ -82,7 +84,7 @@ export function csrf({ multipartPaths = [] }: { multipartPaths?: string[] } = {}
     if (
       method === 'POST' &&
       contentType.includes('multipart/form-data') &&
-      multipartPaths.includes(req.path.replace(/\/$/, ''))
+      multipartPaths.includes(req.path.replace(/\/+$/, ''))
     ) {
       return next();
     }

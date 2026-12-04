@@ -49,6 +49,10 @@ api.use(express.json({ limit: '16kb' }));
 
 // The Wii asks for a code to show on screen.
 api.post('/pair', limiter(10 * 60 * 1000, 20, 'Too many pairing codes. Please wait a few minutes.'), (_req, res) => {
+  if (pairs.size >= MAX_PAIRS) {
+    const now = Date.now();
+    for (const [c, p] of pairs) if (p.expires < now) pairs.delete(c);
+  }
   if (pairs.size >= MAX_PAIRS) return res.status(503).json({ error: 'Too many people are pairing right now. Try again soon.' });
   let code: string;
   do code = newCode(); while (pairs.has(code));
@@ -74,7 +78,10 @@ api.post('/pair/:code', limiter(10 * 60 * 1000, 30, 'Too many attempts. Please w
   const code = normalize(req.params.code);
   const pair = pairs.get(code);
   const token = req.body && req.body.token;
-  if (!pair || pair.expires < Date.now()) return res.status(404).json({ error: 'That code has expired. Get a new one on your Wii.' });
+  if (!pair || pair.expires < Date.now()) {
+    pairs.delete(code);
+    return res.status(404).json({ error: 'That code has expired. Get a new one on your Wii.' });
+  }
   if (typeof token !== 'string' || !TOKEN_RE.test(token)) return res.status(422).json({ error: 'The captcha did not finish. Please try again.' });
   pair.token = token;
   pair.expires = Date.now() + TOKEN_TTL_MS;
