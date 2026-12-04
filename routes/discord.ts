@@ -86,6 +86,7 @@ router.get('/callback', async (req, res) => {
     if (!tokenRes.ok) throw new Error(`Token exchange failed: ${tokenRes.status}`);
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     const { access_token } = tokenData;
+    if (!access_token) throw new Error('Discord token missing');
 
     // Fetch the authenticated user's profile
     const userRes = await fetch('https://discord.com/api/users/@me', {

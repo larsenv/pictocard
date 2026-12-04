@@ -147,7 +147,7 @@ router.post('/request', requestIpLimiter, requestTargetLimiter, async (req, res)
   const action = body.action === 'optin' ? 'optin' : 'optout';
   const raw = method === 'wii' ? cleanWii(body.wii) : String(body.email || '').trim();
 
-  if (method === 'email' && !VALID_EMAIL.test(raw)) {
+  if (method === 'email' && (raw.length > 254 || !VALID_EMAIL.test(raw))) {
     return show(req, res, { method, action, error: 'Please enter a valid email address.', target: raw });
   }
   if (method === 'wii') {
