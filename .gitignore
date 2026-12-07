@@ -12,3 +12,5 @@ data/wc24-received/
 
 data/optouts.json
 public/js/
+
+.sentry-native/
