@@ -12,7 +12,10 @@ if (config.sentryDsn) {
     beforeSend(event, hint) {
       const err = hint && hint.originalException;
       if (err instanceof Error && err.message === 'Request aborted') return null;
-      return event;
+      // Error messages and console breadcrumbs can name a recipient.
+      return JSON.parse(JSON.stringify(event), (_key, value) => typeof value === 'string'
+        ? value.replace(/[^\s@<>()"'=]+@[^\s@<>()"']+\.[a-z]{2,}/gi, '[email]').replace(/\b\d{16}\b/g, '[wii-number]')
+        : value);
     }
   });
 }
