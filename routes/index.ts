@@ -16,6 +16,7 @@ import {
   sendVerificationCodeViaDM
 } from '../lib/discordBot.ts';
 import { prepareCardAttachment, sendCard, sendCardConfirmation, sendVerificationCode } from '../lib/emailService.ts';
+import { isEmailAddress } from '../lib/emailAddress.ts';
 import { CodedError, errorCode, errorMessage } from '../lib/errors.ts';
 import FONTS from '../lib/fonts.ts';
 import { downloadImage } from '../lib/imageImport.ts';
@@ -138,9 +139,6 @@ function cleanName(value: unknown): string {
   // eslint-disable-next-line no-control-regex
   return [...value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()].slice(0, MAX_NAME_CHARS).join('').trim();
 }
-
-const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const isEmail = (value: unknown): value is string => typeof value === 'string' && value.length <= 254 && VALID_EMAIL.test(value);
 
 function generateCode(): string {
   // Cryptographically secure 6-digit code (100000-999999)
@@ -812,7 +810,7 @@ router.post(
       const senderDiscordTrimmed =
         usingDiscord && req.session.discordUser ? req.session.discordUser.username : '';
       if (!usingDiscord && !usingWii) {
-        if (!isEmail(senderEmail)) {
+        if (!isEmailAddress(senderEmail)) {
           return redirectWithError('A valid sender email is required for verification.');
         }
       }
@@ -828,7 +826,7 @@ router.post(
       } else if (!recipientEmail && !recipientDiscord) {
         return redirectWithError('Please enter a recipient email or Discord username.');
       }
-      if (recipientEmail && !isEmail(recipientEmail)) {
+      if (recipientEmail && !isEmailAddress(recipientEmail)) {
         return redirectWithError('Please enter a valid recipient email address.');
       }
 

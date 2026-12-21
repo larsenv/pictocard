@@ -1,6 +1,7 @@
 import { createCanvas, loadImage } from 'canvas';
 import nodemailer, { type SendMailOptions, type Transporter } from 'nodemailer';
 import config from './config.ts';
+import { isEmailAddress } from './emailAddress.ts';
 import { compressToBaselineJpeg } from './jpeg.ts';
 
 let transporter: Transporter | null = null;
@@ -112,8 +113,8 @@ export async function sendCard(
   };
 
   // Set Reply-To to the sender's email so replies go to them, not the service address
-  if (senderEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
-    mailOptions.replyTo = senderEmail.trim();
+  if (isEmailAddress(senderEmail?.trim())) {
+    mailOptions.replyTo = senderEmail!.trim();
   }
 
   await getTransporter().sendMail(mailOptions);

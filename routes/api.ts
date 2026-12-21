@@ -12,6 +12,7 @@ import rateLimit, { type ValueDeterminingMiddleware } from 'express-rate-limit';
 import sharp from 'sharp';
 import { generateCard } from '../lib/cardGenerator.ts';
 import config from '../lib/config.ts';
+import { isEmailAddress } from '../lib/emailAddress.ts';
 import * as email from '../lib/emailService.ts';
 import { errorCode, errorMessage } from '../lib/errors.ts';
 import FONTS from '../lib/fonts.ts';
@@ -36,7 +37,6 @@ const MAX_IMAGE_PIXELS = 40_000_000;
 const TICKET_TTL_MS = 10 * 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_TICKETS = 5000;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WINDOW = 10 * 60 * 1000;
 
 interface Ticket {
@@ -438,10 +438,10 @@ router.post('/send', sendIpLimiter, sendRecipientLimiter, senderLimiter, renderW
     const recipientEmail = String(body.recipientEmail || '').trim();
     const senderEmail = String(body.senderEmail || '').trim();
     if (!draft.senderName) throw new ApiError(422, 'Your name is required.');
-    if (!EMAIL_RE.test(recipientEmail) || recipientEmail.length > 254) {
+    if (!isEmailAddress(recipientEmail)) {
       throw new ApiError(422, 'Please enter a valid recipient email address.');
     }
-    if (!EMAIL_RE.test(senderEmail) || senderEmail.length > 254) {
+    if (!isEmailAddress(senderEmail)) {
       throw new ApiError(422, 'A valid sender email is required for verification.');
     }
     if (!draft.image) {

@@ -154,13 +154,13 @@ async function download(
     trackRes(res);
     const status = res.statusCode ?? 0;
     if (status >= 300 && status < 400 && res.headers.location) {
-      res.resume();
+      res.destroy(); // not resume(): an endless body would keep downloading past the deadline
       if (hop === MAX_REDIRECTS) throw importError('Too many redirects.');
       url = parseUrl(new URL(res.headers.location, url).toString());
       continue;
     }
     if (res.statusCode !== 200) {
-      res.resume();
+      res.destroy();
       throw importError(`That server answered with an error (${res.statusCode}).`);
     }
     const length = Number(res.headers['content-length']);

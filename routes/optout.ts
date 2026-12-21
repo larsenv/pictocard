@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/node';
 import express, { type Request, type Response } from 'express';
 import rateLimit, { type ValueDeterminingMiddleware } from 'express-rate-limit';
 import config from '../lib/config.ts';
+import { isEmailAddress } from '../lib/emailAddress.ts';
 import { sendOptoutConfirmation, sendOptoutVerificationCode } from '../lib/emailService.ts';
 import { errorMessage } from '../lib/errors.ts';
 import { safeEqual } from '../lib/middleware.ts';
@@ -64,8 +65,6 @@ const verifyIpLimiter = makeLimiter({
   max: 10,
   message: 'Too many attempts. Please wait a few minutes and try again.'
 });
-
-const VALID_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const cleanWii = (v: unknown): string => String(v || '').replace(/[\s-]/g, '');
 const prettyWii = (v: unknown): string => cleanWii(v).replace(/(\d{4})(?=\d)/g, '$1 ');
@@ -148,7 +147,7 @@ router.post('/request', requestIpLimiter, requestTargetLimiter, async (req, res)
   const action = body.action === 'optin' ? 'optin' : 'optout';
   const raw = method === 'wii' ? cleanWii(body.wii) : String(body.email || '').trim();
 
-  if (method === 'email' && (raw.length > 254 || !VALID_EMAIL.test(raw))) {
+  if (method === 'email' && !isEmailAddress(raw)) {
     return show(req, res, { method, action, error: 'Please enter a valid email address.', target: raw });
   }
   if (method === 'wii') {
