@@ -6,6 +6,7 @@
 
 import crypto from 'node:crypto';
 import path from 'node:path';
+import * as Sentry from '@sentry/node';
 import express, { type ErrorRequestHandler, type Request, type Response } from 'express';
 import rateLimit, { type ValueDeterminingMiddleware } from 'express-rate-limit';
 import sharp from 'sharp';
@@ -244,6 +245,7 @@ const handle = (fn: (req: Request, res: Response) => Promise<unknown>) => async 
     if (code === 'CARD_INPUT' || code === 'TEXT_OVERFLOW') return res.status(422).json({ error: errorMessage(error) });
     if (code === 'MII_SERVICE') return res.status(503).json({ error: errorMessage(error) });
     console.error(`[api ${req.path}]`, error);
+    Sentry.captureException(error);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 };
@@ -504,6 +506,7 @@ async function sendWii(req: Request, res: Response, draft: Draft, body: Body): P
     });
   } catch (error) {
     console.error('[api send] wii FAILED', recipient, errorMessage(error));
+    Sentry.captureException(error);
     throw new ApiError(502, errorCode(error) === 'WC24_UNCERTAIN'
       ? 'Wii delivery could not be confirmed. Check the Wii Message Board before sending again.'
       : 'Could not deliver the card to that Wii. Check the Wii Number and that PictoCard is in its address book.');
@@ -545,6 +548,7 @@ router.post('/verify', verifyLimiter, handle(async (req, res) => {
   } catch (error) {
     ticket.sending = false;
     console.error('[api verify] sendCard FAILED', errorMessage(error));
+    Sentry.captureException(error);
     throw new ApiError(502, 'The card could not be sent just now. Please try again in a moment.');
   }
   tickets.delete(body.ticket);
@@ -569,6 +573,7 @@ router.post('/wii-friend', limiter(WINDOW, 5, 'Too many requests. Please wait a 
       res.json({ status: result === 'already' ? 'already' : 'sent' });
     } catch (error) {
       console.error('[api wii-friend]', errorMessage(error));
+      Sentry.captureException(error);
       throw new ApiError(502, errorCode(error) === 'WC24_UNCERTAIN'
         ? 'The friend request could not be confirmed. Check your Wii address book before trying again.'
         : 'Could not send the friend request. Please try again later.');

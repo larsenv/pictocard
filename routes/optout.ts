@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import * as Sentry from '@sentry/node';
 import express, { type Request, type Response } from 'express';
 import rateLimit, { type ValueDeterminingMiddleware } from 'express-rate-limit';
 import config from '../lib/config.ts';
@@ -181,6 +182,7 @@ router.post('/request', requestIpLimiter, requestTargetLimiter, async (req, res)
     }
   } catch (err) {
     console.error('[Optout] could not send verification code:', errorMessage(err));
+    Sentry.captureException(err);
     delete req.session.optoutPending;
     return show(req, res, {
       method,

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import * as Sentry from '@sentry/node';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit, { type ValueDeterminingMiddleware } from 'express-rate-limit';
 import multer from 'multer';
@@ -442,7 +443,10 @@ router.post('/mii-import', rateLimit({ windowMs: 60_000, max: 30 }), renderWork,
         image: `data:image/png;base64,${image.toString('base64')}` });
     } catch (error) {
       const code = errorCode(error);
-      if (code !== 'CARD_INPUT') console.error('[mii-import]', errorMessage(error));
+      if (code !== 'CARD_INPUT') {
+        console.error('[mii-import]', errorMessage(error));
+        Sentry.captureException(error);
+      }
       res.status(code === 'CARD_INPUT' ? 422 : 503).json({ error: code === 'CARD_INPUT' || code === 'MII_SERVICE'
         ? errorMessage(error) : 'Could not load that Mii. Please try again.' });
     } finally {
@@ -567,7 +571,10 @@ router.post('/card-preview', rateLimit({
   } catch (error) {
     const code = errorCode(error);
     const expected = code === 'TEXT_OVERFLOW' || code === 'CARD_INPUT';
-    if (!expected) console.error('[card-preview]', errorMessage(error));
+    if (!expected) {
+      console.error('[card-preview]', errorMessage(error));
+      Sentry.captureException(error);
+    }
     res.status(expected ? 422 : code === 'MII_SERVICE' ? 503 : 500).json({
       error: expected || code === 'MII_SERVICE' ? errorMessage(error) : 'Could not update the preview. Please try another image.',
       textOverflow: code === 'TEXT_OVERFLOW',
@@ -924,6 +931,7 @@ router.post(
       res.redirect('/preview');
     } catch (err) {
       console.error('[POST /create]', err);
+      if (!['TEXT_OVERFLOW', 'CARD_INPUT'].includes(errorCode(err) ?? '')) Sentry.captureException(err);
       req.session.formError = ['TEXT_OVERFLOW', 'CARD_INPUT', 'MII_SERVICE'].includes(errorCode(err) ?? '')
         ? errorMessage(err) : 'Something went wrong. Please try again.';
       req.session.pending = formDraft(req);
@@ -1028,6 +1036,7 @@ router.post('/verify-request', verifyRequestIpLimiter, verifyRequestTargetLimite
     res.redirect('/verify');
   } catch (err) {
     console.error('[POST /verify-request]', err);
+    Sentry.captureException(err);
     req.session.previewSendError = 'Could not send verification code. Please try again.';
     res.redirect('/preview');
   }
@@ -1141,6 +1150,7 @@ router.post('/verify', sendIpLimiter, sendRecipientLimiter, singleSubmission, as
           });
         } catch (err) {
           console.error('[Send] wii FAILED', pending.recipientWii, errorMessage(err));
+          Sentry.captureException(err);
           pending.wiiDelivery = errorCode(err) === 'WC24_UNCERTAIN' ? 'uncertain' : 'rejected';
           req.session.previewSendError = pending.wiiDelivery === 'uncertain'
             ? 'Wii delivery could not be confirmed. Check the Wii Message Board before creating another send.'
@@ -1211,6 +1221,7 @@ router.post('/verify', sendIpLimiter, sendRecipientLimiter, singleSubmission, as
       res.redirect('/?sent=1');
     } catch (err) {
       console.error('[POST /verify]', err);
+      Sentry.captureException(err);
       // Senders who skipped verification were never sent a code, so the code
       // form would be a dead end: offer the direct retry on the preview.
       if (pending.skipVerify) {
