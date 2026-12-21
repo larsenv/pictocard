@@ -182,7 +182,7 @@ function formDraft(req: Request): PendingCard & { cardText: string; wiiCardText:
     miiData: req.draftAssets?.miiData !== undefined ? req.draftAssets.miiData : retainedCardMii(req),
     miiExpression: miiExpressionOf(req),
     recipientEmail: method === 'email' ? text('recipientEmail').trim() || null : null,
-    recipientDiscord: method === 'discord' ? text('recipientDiscord').trim().replace(/^@/, '') || null : null,
+    recipientDiscord: method === 'discord' ? text('recipientDiscord').trim().replace(/^@/, '').toLowerCase() || null : null,
     senderName: cleanName(body.senderName),
     senderEmail: method === 'email' ? text('senderEmail').trim() || null : null,
     cardText: text('cardText').replace(/\r\n?/g, '\n'),
@@ -748,7 +748,7 @@ router.post(
       const wiiCardText = typeof submittedCardText === 'string' ? submittedCardText.replace(/\r\n?/g, '\n') : '';
       const recipientEmail = deliveryMethod === 'email' ? submittedEmail : null;
       const recipientDiscord = usingDiscord && typeof submittedDiscord === 'string'
-        ? submittedDiscord.trim().replace(/^@/, '') : null;
+        ? submittedDiscord.trim().replace(/^@/, '').toLowerCase() : null;
 
       // A failed edit keeps reusable uploads but invalidates the old sendable card.
       function redirectWithError(message: string): void {
@@ -1211,6 +1211,12 @@ router.post('/verify', sendIpLimiter, sendRecipientLimiter, singleSubmission, as
       res.redirect('/?sent=1');
     } catch (err) {
       console.error('[POST /verify]', err);
+      // Senders who skipped verification were never sent a code, so the code
+      // form would be a dead end: offer the direct retry on the preview.
+      if (pending.skipVerify) {
+        req.session.previewSendError = 'Failed to send card. Please try again.';
+        return res.redirect('/preview');
+      }
       return res.render('verify', {
         error: 'Failed to send card. Please try again.',
         email: pending.senderEmail,
