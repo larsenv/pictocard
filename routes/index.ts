@@ -1183,7 +1183,7 @@ router.post('/verify', sendIpLimiter, sendRecipientLimiter, singleSubmission, as
           req.session.previewSendError = `Could not deliver card: ${result.error}`;
           return res.redirect('/preview');
         }
-        console.log(`[Send] discord ok recipient=${username}`);
+        console.log('[Send] discord ok');
         if (pending.senderDiscord || pending.senderDiscordUserId) {
           sendConfirmationViaDM(
             pending.senderDiscord,

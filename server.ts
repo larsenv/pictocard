@@ -1,4 +1,5 @@
-// Sentry first, so it can instrument the modules that follow (npm start also
+import './lib/scrubConsole.ts';
+// Sentry next, so it can instrument the modules that follow (npm start also
 // preloads it with --import).
 import './instrument.ts';
 import crypto from 'node:crypto';
