@@ -5,7 +5,7 @@ test.describe('PictoCard E2E Tests', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
 
     // Check Title
-    await expect(page).toHaveTitle(/PictoCard - Send a Greeting Card/i);
+    await expect(page).toHaveTitle(/PictoCard - Free Greeting Cards by Email, Discord or Wii/i);
 
     // Check Meta Description
     const metaDescription = page.locator('meta[name="description"]');

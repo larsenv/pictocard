@@ -109,7 +109,7 @@ app.use('/api/v1', apiRouter);
 // ── robots.txt and sitemap.xml (built from the configured domain) ───────────
 // lastmod is bumped by hand when a page's content changes.
 const SITEMAP_PAGES = [
-  { path: '/', changefreq: 'weekly', priority: '1.0', lastmod: '2026-11-23' },
+  { path: '/', changefreq: 'weekly', priority: '1.0', lastmod: '2026-12-26' },
   ...GUIDES.map((g) => ({ path: `/${g.slug}`, changefreq: 'monthly', priority: '0.8', lastmod: '2026-11-23' })),
   { path: '/wii', changefreq: 'monthly', priority: '0.7', lastmod: '2026-11-23' },
   { path: '/app', changefreq: 'monthly', priority: '0.7', lastmod: '2026-11-23' },
@@ -123,13 +123,14 @@ const AI_CRAWLERS = [
 ];
 
 app.get('/robots.txt', (_req, res) => {
-  const lines = ['User-agent: *'];
-  for (const p of ['/api/', '/preview', '/verify', '/discord', '/create', '/verify-request', '/card-preview', '/mii-import', '/image-import', '/pictochat']) {
+  // One group for everyone: a crawler with a group of its own ignores the * rules,
+  // so the AI search and answer engines are named here to get the same ones.
+  const lines = ['User-agent: *', ...AI_CRAWLERS.map((bot) => `User-agent: ${bot}`)];
+  // Rules match by prefix: a bare /discord would also block /discord-greeting-cards.
+  for (const p of ['/api/', '/preview', '/verify', '/discord$', '/discord?', '/discord/', '/create', '/card-preview', '/mii-import', '/image-import', '/pictochat']) {
     lines.push(`Disallow: ${p}`);
   }
-  lines.push('Allow: /', '', '# AI search and answer engines are welcome to read and cite the public pages');
-  for (const bot of AI_CRAWLERS) lines.push(`User-agent: ${bot}`, 'Allow: /');
-  lines.push('', `Sitemap: ${config.domain}/sitemap.xml`, '');
+  lines.push('Allow: /', '', `Sitemap: ${config.domain}/sitemap.xml`, '');
   res.type('text/plain').send(lines.join('\n'));
 });
 

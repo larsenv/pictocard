@@ -263,7 +263,8 @@ router.get('/', (req, res) => {
 // ── POST /create ─────────────────────────────────────────────────────────────
 const createLimiter = rateLimit({
   windowMs: 60_000, // 1 minute
-  max: 5,
+  // the browser tests submit far more than five cards a minute from one address
+  max: process.env.NODE_ENV === 'test' ? 1000 : 5,
   message: 'Too many card submissions. Please wait a minute.',
   standardHeaders: true,
   legacyHeaders: false

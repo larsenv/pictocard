@@ -10,7 +10,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // the server renders at most two cards at once, so parallel workers get 429s
+  workers: 1,
   reporter: 'list',
   use: {
     baseURL,

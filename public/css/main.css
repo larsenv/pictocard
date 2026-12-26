@@ -1182,7 +1182,7 @@ input[type='url']:focus {
 
 /* ── Wii app ─────────────────────────────────────── */
 .hero-badge { margin: 12px 0 0; font-size: 15px; }
-.hero-badge a { display: inline-flex; align-items: center; gap: 9px; color: var(--text); }
+.hero-badge a { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 9px; color: var(--text); }
 .hero-badge a:hover { color: var(--accent); text-decoration: none; }
 .hero-badge-tag {
   border: 1px solid var(--accent);
